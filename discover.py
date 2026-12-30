@@ -46,6 +46,11 @@ def latest(name):
                     return {m.name.split('/',1)[1]:hashlib.sha256(tar.extractfile(m).read()).digest()
                             for m in tar if m.isfile() and m.name.endswith(('.c','.cpp','.h','.cc','.sh','.ac','.am','.in'))}
             a,b = sources(src),sources(dist)
+            if name=='tcpdump':
+                # Upstream omits these CI helpers and generates the autoconf template.
+                for f in ('build_common.sh','update-test.sh','build_matrix.sh','build.sh','.ci-coverity-scan-build.sh'):
+                    if f not in b: a.pop(f,None)
+                if 'config.h.in' not in a: b.pop('config.h.in',None)
             assert len(a)>20 and a==b, 'Review release/tag differences before pinning the archive'
             src = dist
         return [ver,hashlib.sha256(src.read_bytes()).hexdigest()]
@@ -90,7 +95,8 @@ if __name__=='__main__':
     name = sys.argv[1]
     value = latest(name)
     print(name,value)
-    assert value[0]!=packages[name][3] or value[1]==packages[name][4], 'Pinned source changed'
+    if packages[name][1]:
+        assert value[0]!=packages[name][3] or value[1]==packages[name][4], 'Pinned source changed'
     previous = P('previous')/(name+'.json')
     changed = not previous.exists() or json.loads(previous.read_text())!=value or os.getenv('FORCE')==name
     with open(os.environ['GITHUB_OUTPUT'],'a') as f: print('changed='+str(changed).lower(),file=f)

@@ -1,5 +1,5 @@
 """Smoke test in a fresh official x86/64 guest. No persistent guest state."""
-import contextlib, functools, http.server, json, os, re, secrets, shlex, socket, subprocess as sp, sys, tempfile, threading
+import contextlib, functools, http.server, os, re, shlex, socket, subprocess as sp, sys, tempfile, threading
 from pathlib import Path as P
 import pexpect
 from build import packages, apk, ROOT
@@ -95,7 +95,8 @@ def test(groups,remote=None):
         def names(group):
             return ['libcurl4' if p=='libcurl' else p for p in packages[group][2].split() if p not in optional]
         base = [p for g in groups if g not in pages for p in names(g)]
-        if base: shell('apk add '+' '.join(base))
+        baseline = [p for p in base if p!='smartmontools']
+        if baseline: shell('apk add '+' '.join(baseline))
         if set(groups)&pages.keys(): shell('apk add luci curl')
         shell(f'wget -qO /etc/apk/keys/{key} {url}/{key}')
         if remote:
@@ -103,19 +104,28 @@ def test(groups,remote=None):
             digest = hashlib.sha256((ROOT/key).read_bytes()).hexdigest()
             shell(f'echo "{digest}  /etc/apk/keys/{key}" | sha256sum -c -')
         shell(f'echo {url}/packages.adb > /etc/apk/repositories.d/personal.list; apk update')
-        if base: shell('apk upgrade '+' '.join(base))
+        if baseline: shell('apk upgrade '+' '.join(baseline))
+        def files(g,p):
+            directory = P('previous') if remote else P('out')/g
+            matched = list(directory.glob(p+'-[0-9]*.apk'))
+            assert len(matched)==1, (g,p,matched)
+            return matched[0]
+        if 'smartmontools' in groups:
+            # The SDK version currently ties the official version. Install the exact signed candidate.
+            file = files('smartmontools','smartmontools').name
+            shell(f'wget -qO /tmp/{file} {url}/{file} && apk add /tmp/{file}')
         for g in groups:
             if g in pages: shell('apk add '+' '.join(names(g)))
             for p in names(g):
                 installed = shell('apk list --installed '+p)
-                if g!='smartmontools':
-                    assert any(f.name[:-4] in installed for f in (P('out')/g).glob(p+'-[0-9]*.apk')),installed
+                assert files(g,p).stem in installed,installed
             if g in commands:
                 result = shell(commands[g])
                 if g not in pages:
-                    version = next((P('out')/g).glob(names(g)[0]+'-[0-9]*.apk')).name[len(names(g)[0])+1:].rsplit('-r',1)[0]
+                    version = files(g,names(g)[0]).name[len(names(g)[0])+1:].rsplit('-r',1)[0]
                     assert version.replace('_p','p') in re.sub(r'\x1b\[[0-9;]*m','',result),result
             if g=='openssh': login(shell,sshport,tmp)
+            if g=='maofan': assert files(g,'maofan-stun').name.split('-')[2] in result,result
         if set(groups)&pages.keys():
             shell('rm -f /tmp/luci-indexcache*; /etc/init.d/rpcd restart; /etc/init.d/uhttpd restart; sleep 3')
             shell("curl -fsS -c /tmp/jar -d 'luci_username=root&luci_password=' http://127.0.0.1/cgi-bin/luci/ -o /dev/null",False)
@@ -124,5 +134,18 @@ def test(groups,remote=None):
                 path,marker = pages[g]
                 shell(f"curl -fsS -b /tmp/jar http://127.0.0.1/cgi-bin/luci/admin/{path} -o /tmp/view && grep -qi '{marker}' /tmp/view && ! grep -q 'luci_password' /tmp/view")
                 print('LuCI OK',path)
+        # Mutually exclusive package variants run after their standard counterparts.
+        for group,standard,variant,command in [
+            ('mtr','mtr-nojson','mtr-json','mtr --version'),
+            ('jq','jq','jq-full',"jq -ne '\"test\"|test(\"^t\")' && jq --version"),
+            ('openssh','openssh-server','openssh-server-pam','sshd -t && sshd -V')]:
+            if group not in groups: continue
+            if group=='openssh':
+                shell('apk add openssh-sk-helper openssh-sftp-avahi-service')
+                for pkg in ('openssh-sk-helper','openssh-sftp-avahi-service'):
+                    assert files(group,pkg).stem in shell('apk list --installed '+pkg)
+            shell(f'apk del {standard} && apk add {variant}')
+            assert files(group,variant).stem in shell('apk list --installed '+variant)
+            shell(command)
 
 if __name__=='__main__': test(sys.argv[1:],os.getenv('FEED_URL'))

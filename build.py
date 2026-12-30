@@ -33,6 +33,22 @@ def recipe(name, version, digest):
         text = text.replace('include $(INCLUDE_DIR)/package.mk','include $(INCLUDE_DIR)/package.mk\n'+extra[name])
     file.write_text(text)
 
+def external_recipe(name, pkg, source, changed):
+    dest = sdk/'package'/pkg
+    shutil.copytree(source,dest,ignore=shutil.ignore_patterns('.git','.github'),dirs_exist_ok=True)
+    recipe = dest/'Makefile'
+    text = recipe.read_text()
+    version = re.search(r'^PKG_VERSION:=(\S+)',text,re.M)[1]
+    revision = int(re.search(r'^PKG_RELEASE:=(\d+)',text,re.M)[1])
+    if name=='maofan' and version=='1.3.6':
+        revision = max(4,revision)
+    for old in P('previous').glob(f'{pkg}-{version}-r*.apk'):
+        revision = max(revision,int(old.stem.rsplit('-r',1)[1])+int(changed))
+    text = re.sub(r'^PKG_RELEASE:=\d+$',f'PKG_RELEASE:={revision}',text,flags=re.M)
+    if pkg=='maofan-data' and '+ucode-mod-socket' not in text:
+        text = text.replace('DEPENDS:=+ucode ','DEPENDS:=+ucode +ucode-mod-socket ')
+    recipe.write_text(text)
+
 def prepare(names, plan):
     targets = []
     config = ['CONFIG_ALL=n','CONFIG_ALL_KMODS=n','CONFIG_ALL_NONSHARED=n','CONFIG_AUTOREMOVE=n','CONFIG_LUCI_LANG_zh_Hans=y']
@@ -46,10 +62,12 @@ def prepare(names, plan):
                 if pkg.startswith('luci-i18n-'):
                     continue
                 src = P('luci-theme-maofan/packages')/pkg if name=='maofan' else P('pushbot' if name=='pushbot' else pkg)
-                shutil.copytree(src, sdk/'package'/pkg, ignore=shutil.ignore_patterns('.git','.github'), dirs_exist_ok=True)
+                prev = P('previous')/(name+'.json')
+                changed = prev.exists() and json.loads(prev.read_text())!=plan.get(name)
+                external_recipe(name,pkg,src,changed)
         config.extend('CONFIG_PACKAGE_'+p+'=m' for p in outputs.split())
     if any(not packages[n][1] for n in names):
-        targets += ['luci-base','curl','jq','coreutils','iputils-arping','wget-ssl','flock','ucode-mod-math','jsonfilter']
+        targets += ['luci-base','curl','jq','coreutils','iputils-arping','wget-ssl','flock','ucode-mod-math','ucode-mod-socket','jsonfilter']
     run('./scripts/feeds','install',*targets)
     (sdk/'.config').write_text('\n'.join(config)+'\n')
     run('make','defconfig')
@@ -65,6 +83,11 @@ def build(name):
         actual = {'libcurl':'libcurl4'}.get(p,p)
         files = list((sdk/'bin/packages').glob(f'x86_64/*/{actual}-[0-9]*.apk'))
         assert len(files)==1, (p,files)
+        version = files[0].stem[len(actual)+1:]
+        assert re.fullmatch(r'\d[\w.]*-r\d+',version),version
+        for old in P('previous').glob(actual+'-[0-9]*.apk'):
+            before = old.stem[len(actual)+1:]
+            assert sp.check_output([apk,'version','-t',version,before],text=True).strip()!='<',(actual,before,version)
         shutil.copy(files[0],out)
         print(files[0].name,flush=True)
 

@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory(dir='/dev/shm') as d:
             if file.name in current: continue
             sign('adbsign','--allow-untrusted','--reset-signatures',file)
             verify(file)
-            pkg = re.split(r'-\d',file.name,1)[0]
+            pkg = re.split(r'-\d',file.name,maxsplit=1)[0]
             for old in feed.glob(pkg+'-[0-9]*.apk'): old.unlink()
             shutil.copy(file,feed)
         plan = json.loads((group/'plan.json').read_text())[name]
