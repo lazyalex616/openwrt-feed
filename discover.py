@@ -31,6 +31,13 @@ def latest(name):
                    if (m:=re.fullmatch(pattern,t.split('/')[-1])))
     ver = '.'.join(map(str,nums)) if name!='openssh' else '%s.%sp%s'%nums
     if ver==old: return [ver,sha]
+    if name=='smartmontools':
+        release = api(repo+'/releases/tags/'+tag)
+        asset = next(a for a in release['assets'] if a['name']==filename(name,ver))
+        if asset.get('digest'):
+            digest = asset['digest'].removeprefix('sha256:')
+            assert re.fullmatch('[0-9a-f]{64}',digest)
+            return [ver,digest]
     url = f'https://codeload.github.com/{repo}/tar.gz/{tag}'
     with tempfile.TemporaryDirectory() as tmp:
         src = P(tmp)/'src'

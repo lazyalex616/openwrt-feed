@@ -16,6 +16,8 @@ def recipe(name, version, digest):
     file = folder/'Makefile'
     text = file.read_text()
     fields = dict(PKG_VERSION=version.replace('p','_p'), PKG_RELEASE='1', PKG_HASH=digest)
+    if name=='smartmontools':
+        fields['PKG_SOURCE_URL'] = 'https://github.com/smartmontools/smartmontools/releases/download/RELEASE_'+version.replace('.','_')+'/ @SF/smartmontools'
     if name == 'openssh':
         fields['PKG_REALVERSION'] = version
         if version == '10.7p2':
