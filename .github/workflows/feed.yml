@@ -1,0 +1,108 @@
+name: Daily APK feed
+on:
+  schedule:
+    - cron: '17 16 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Rebuild this family
+        type: string
+      broken:
+        description: Inject a compiler failure for this family
+        type: string
+      only:
+        description: Limit this run to one family
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: feed
+  cancel-in-progress: false
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      names: ${{ steps.plan.outputs.names }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - id: plan
+        env:
+          ONLY: ${{ inputs.only }}
+        run: |
+          names=$(jq -ce --arg only "$ONLY" 'keys | map(select($only=="" or .==$only)) | select(length>0)' packages.json)
+          echo "names=$names" >> "$GITHUB_OUTPUT"
+  build:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        family: ${{ fromJSON(needs.plan.outputs.names) }}
+    env:
+      FAMILY: ${{ matrix.family }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: feed, path: previous, persist-credentials: false}
+      - id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FORCE: ${{ inputs.broken || inputs.force }}
+        run: python3 discover.py "$FAMILY"
+      - if: steps.check.outputs.changed == 'true'
+        env:
+          BROKEN: ${{ inputs.broken }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -yq qemu-system-x86 python3-pexpect libncurses-dev gawk gettext xsltproc zstd libelf-dev
+          bash sdk.sh
+          python3 build.py prepare "$FAMILY"
+          if [[ "$BROKEN" == "$FAMILY" ]]; then echo "\$(error Deliberate build failure)" >> sdk/Makefile; fi
+          python3 build.py build "$FAMILY" > build.log 2>&1 || { tail -100 build.log; exit 1; }
+          /usr/bin/python3 guest.py "$FAMILY"
+          cp plan.json "out/$FAMILY/"
+          python3 source.py "$FAMILY"
+      - if: steps.check.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: tested-${{ matrix.family }}
+          path: out/${{ matrix.family }}/
+          if-no-files-found: error
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: log-${{ matrix.family }}
+          path: build.log
+  publish:
+    if: always() && !cancelled() && needs.plan.result == 'success' && github.ref == 'refs/heads/main'
+    needs: [plan, build]
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/checkout@v4
+        with: {ref: feed, path: previous}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tested-*
+          path: incoming
+      - if: hashFiles('incoming/tested-*/*.apk') != ''
+        run: bash sdk.sh sign
+      - if: hashFiles('incoming/tested-*/*.apk') != ''
+        env:
+          APK_SIGNING_KEY: ${{ secrets.APK_SIGNING_KEY }}
+        run: python3 publish.py
+      - working-directory: previous
+        run: |
+          git config user.name lazyalex616
+          git config user.email 56285544+lazyalex616@users.noreply.github.com
+          git add .
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish verified packages from $GITHUB_SHA"
+            git push origin HEAD:feed
+          fi

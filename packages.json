@@ -1,0 +1,15 @@
+{
+  "fping": ["schweikert/fping", "net/fping", "fping", "5.6", "fb5a15e1ad5ce8f287383d985ba18818c83d2460c7a5df4f65b2362300035d93"],
+  "iperf3": ["esnet/iperf", "net/iperf3", "iperf3 libiperf3", "3.22.2", "b9c1cc6c7e16152e0fff7921bd3a88d9d242c4670edf4df6ef815e89d9b260a4"],
+  "mtr": ["traviscross/mtr", "net/mtr", "mtr-nojson mtr-json", "0.97", "ac613e53c982300f3c6c1111be0e07e27271a7fec8a15d37f1c32a7a8c365d75"],
+  "vnstat2": ["vergoh/vnstat", "net/vnstat2", "vnstat2 vnstati2", "2.14", "8ba2119b3c6f780775135f9c9fa7236867da67e2f93649f1313319b9cf48f87c"],
+  "tcpdump": ["the-tcpdump-group/tcpdump", "base_root/package/network/utils/tcpdump", "tcpdump", "4.99.7", "8be364e28d3b745ef1459b385cd2f4bc0e1ebad7a5d2ebdf70071d6c9b5b9a54"],
+  "openssh": ["openssh/openssh-portable", "net/openssh", "openssh-moduli openssh-client openssh-client-utils openssh-keygen openssh-server openssh-server-pam openssh-sftp-client openssh-sftp-server openssh-sftp-avahi-service openssh-sk-helper", "10.7p2", "16f91007ae0b9730bafaa2d5f2ecf085e03e815d2c4283c325b4bfbb20d12460"],
+  "curl": ["curl/curl", "net/curl", "curl libcurl", "8.24.0", "fc2186817a3966cc99567da5d7284bcd5ed0538d654a634f666ebeeeebe4b174"],
+  "jq": ["jqlang/jq", "utils/jq", "jq jq-full", "1.8.2", "71b8d6e8f5fe81f6c6d0d110e3892251f6ce76ed095abd315e26e6e1193af3af"],
+  "btop": ["aristocratos/btop", "admin/btop", "btop", "1.4.8", "67e07c21b770a6d884c5e50ba1d2cfc90732ea57459367d8732ec7ecbeb3be5f"],
+  "smartmontools": ["smartmontools/smartmontools", "utils/smartmontools", "smartmontools", "7.5", "690b83ca331378da9ea0d9d61008c4b22dde391387b9bbad7f29387f2595f76e"],
+  "pushbot": ["zzsj0928/luci-app-pushbot", "", "luci-app-pushbot luci-i18n-pushbot-zh-cn", "8c07230988eb85f373e35313a2f194e7862f233a", ""],
+  "argon": ["jerrykuku/luci-theme-argon", "", "luci-theme-argon luci-app-argon-config luci-i18n-argon-config-zh-cn", "2480bac3c54b6dddcbef463b7bb106230deac9ae", "9f096c916c16be8075610dd137d3b18982f81f1e"],
+  "maofan": ["huladabang/luci-theme-maofan", "", "maofan-data maofan-stun luci-app-maofan luci-theme-maofan", "a919f4376efcd5f7974105e0faa5c99c0899cd62", ""]
+}

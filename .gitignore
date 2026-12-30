@@ -1,0 +1,10 @@
+__pycache__/
+sdk/
+out/
+previous/
+incoming/
+*.img
+*.gz
+*.zst
+*.log
+plan.json
