@@ -63,7 +63,9 @@ def staging(tmp,group):
     files = list(root.glob('*.apk'))
     assert files
     shutil.copy(root/'test.pem',keys)
-    sp.run([apk,'adbsign','--allow-untrusted','--reset-signatures','--sign-key',key,*files],check=True)
+    for file in files:
+        sp.run([apk,'adbsign','--allow-untrusted','--reset-signatures','--sign-key',key,file],check=True)
+        sp.run([apk,'verify','--keys-dir',keys,file],check=True)
     sp.run([apk,'mkndx','--keys-dir',keys,'--sign-key',key,'-o',root/'packages.adb',*files],check=True)
     with http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(http.server.SimpleHTTPRequestHandler,directory=root)) as server:
         threading.Thread(target=server.serve_forever,daemon=True).start()
