@@ -41,7 +41,11 @@ def boot():
             vm.sendline(f"( {cmd} ); echo __exit$?__")
             vm.expect(r'__exit(\d+)__')
             result = vm.before.replace('\r','').strip()
-            if show: print(result[-1400:],flush=True)
+            if show:
+                for line in result.splitlines():
+                    if 'ERROR:' in line or 'WARNING:' in line or 'Upgrading ' in line:
+                        print(line[-240:],flush=True)
+                print(result[-1400:],flush=True)
             if vm.match.group(1)!='0': raise RuntimeError(cmd if show else 'guest command failed')
             return result
         shell('until ip route | grep -q default; do sleep 1; done; cat /etc/openwrt_release; apk --version; ip route')
@@ -96,7 +100,8 @@ def test(groups,remote=None):
             return ['libcurl4' if p=='libcurl' else p for p in packages[group][2].split() if p not in optional]
         base = [p for g in groups if g not in pages for p in names(g)]
         baseline = [p for p in base if p!='smartmontools']
-        if baseline: shell('apk add '+' '.join(baseline))
+        for offset in range(0,len(baseline),6):
+            shell('apk add '+' '.join(baseline[offset:offset+6]))
         if set(groups)&pages.keys(): shell('apk add luci curl')
         shell(f'wget -qO /etc/apk/keys/{key} {url}/{key}')
         if remote:
