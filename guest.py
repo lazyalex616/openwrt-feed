@@ -34,7 +34,7 @@ def boot():
     try:
         vm.expect('Please press Enter')
         vm.sendline('')
-        vm.expect('root@OpenWrt:')
+        vm.expect(r'root@[^:]+:')
         vm.sendline('stty -echo; export PS1=""; echo READY$((20+7))')
         vm.expect('READY27')
         def shell(cmd,show=True):
